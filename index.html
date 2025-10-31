@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explore Meghalaya - Interactive Travel Guide</title>
+    <link href="https://fonts.cdnfonts.com/css/satoshi" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --primary: #0b0f19;
+            --secondary: #1a2332;
+            --accent: #6caa23;
+            --accent-light: #8bc34a;
+            --text: #ffffff;
+            --text-light: #e4e4e4;
+            --text-muted: #b0b0b0;
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --transition: all 0.3s ease;
+            --border-radius: 16px;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Satoshi", sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: var(--text);
+            overflow-x: hidden;
+            line-height: 1.6;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 80%, rgba(108, 170, 35, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(66, 133, 244, 0.1) 0%, transparent 50%);
+            animation: bgShift 15s ease-in-out infinite alternate;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        @keyframes bgShift {
+            0% {
+                background-position: 0% 0%;
+            }
+            100% {
+                background-position: 100% 100%;
+            }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Header */
+        header {
+            padding: 80px 0 40px;
+            text-align: center;
+            position: relative;
+        }
+
+        h1 {
+            font-size: clamp(36px, 5vw, 64px);
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 16px;
+        }
+
+        .subtitle {
+            font-size: clamp(18px, 2.5vw, 24px);
+            color: var(--text-light);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Section Styling */
+        section {
+            margin-bottom: 80px;
+        }
+
+        .section-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 32px;
+            position: relative;
+            display: inline-block;
+        }
+
+        .section-title::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            width: 80px;
+            height: 3px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+
+        /* Glass Cards */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--border-radius);
+            padding: 24px;
+            box-shadow: var(--glass-shadow);
+            transition: var(--transition);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+        }
+
+        /* How to Reach Section */
+        .travel-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .travel-option {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .travel-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(108, 170, 35, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: var(--accent);
+            border: 1px solid rgba(108, 170, 35, 0.3);
+        }
+
+        .travel-option h3 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .travel-option p {
+            color: var(--text-light);
+            line-height: 1.6;
+        }
+
+        /* Interactive Map Section */
+        .map-container {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .meghalaya-map {
+            width: 100%;
+            height: 500px;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: var(--glass-shadow);
+            border: 1px solid var(--glass-border);
+            position: relative;
+        }
+
+        .map-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .location-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 20px;
+            border-radius: var(--border-radius);
+            background: rgba(66, 133, 244, 0.1);
+            border: 1px solid rgba(66, 133, 244, 0.3);
+        }
+
+        .location-status i {
+            color: #4285f4;
+        }
+
+        .location-status p {
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .reset-btn {
+            background: rgba(108, 170, 35, 0.15);
+            border: 1px solid rgba(108, 170, 35, 0.3);
+            color: var(--accent);
+            padding: 10px 20px;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .reset-btn:hover {
+            background: rgba(108, 170, 35, 0.25);
+        }
+
+        .info-box {
+            padding: 20px;
+            border-radius: var(--border-radius);
+            background: rgba(108, 170, 35, 0.1);
+            border: 1px solid rgba(108, 170, 35, 0.3);
+            display: none;
+        }
+
+        .info-box.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .info-box h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .info-box h3 i {
+            color: var(--accent);
+        }
+
+        .info-box p {
+            color: var(--text-light);
+            line-height: 1.6;
+        }
+
+        .route-options {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .route-option {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 8px 15px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .route-option:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .route-option.active {
+            background: rgba(66, 133, 244, 0.2);
+            border-color: #4285f4;
+        }
+
+        .route-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: none;
+        }
+
+        .route-details.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .route-info {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .route-info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .route-info-item i {
+            color: #4285f4;
+            width: 16px;
+        }
+
+        /* Search Section */
+        .search-container {
+            position: relative;
+            margin-bottom: 32px;
+            max-width: 500px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 20px 16px 50px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--text);
+            outline: none;
+            transition: var(--transition);
+            font-size: 16px;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 18px rgba(108, 170, 35, 0.35);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-light);
+            font-size: 18px;
+        }
+
+        .destinations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .destination-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            cursor: pointer;
+        }
+
+        .destination-image {
+            height: 180px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .destination-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: var(--transition);
+        }
+
+        .destination-card:hover .destination-image img {
+            transform: scale(1.05);
+        }
+
+        .destination-name {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .destination-name i {
+            color: var(--accent);
+        }
+
+        .destination-desc {
+            color: var(--text-light);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #4285f4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .travel-options {
+                grid-template-columns: 1fr;
+            }
+            
+            .destinations-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            section {
+                margin-bottom: 60px;
+            }
+            
+            .meghalaya-map {
+                height: 400px;
+            }
+            
+            .map-controls {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .route-options {
+                justify-content: center;
+            }
+            
+            .route-info {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.8s ease;
+        }
+        
+        /* Custom Leaflet Styles */
+        .destination-marker {
+            background-color: #6caa23;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        
+        .user-marker {
+            background-color: #4285f4;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .user-marker i {
+            color: white;
+            font-size: 10px;
+        }
+        
+        .leaflet-popup-content {
+            margin: 12px 15px;
+        }
+        
+        .leaflet-popup-content h3 {
+            margin: 0 0 5px 0;
+            color: #6caa23;
+            font-size: 16px;
+        }
+        
+        .leaflet-popup-content p {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="fade-in">
+            <h1>Explore Meghalaya</h1>
+            <p class="subtitle">Discover the Abode of Clouds — an interactive guide to explore its scenic wonders.</p>
+        </header>
+
+        <section id="how-to-reach" class="fade-in">
+            <h2 class="section-title">How to Reach Meghalaya</h2>
+            <div class="travel-options">
+                <div class="glass-card travel-option">
+                    <div class="travel-icon">
+                        <i class="fas fa-plane"></i>
+                    </div>
+                    <h3>By Air</h3>
+                    <p>The nearest airport is Lokpriya Gopinath Bordoloi International Airport in Guwahati, Assam, approximately 125 km from Shillong. From there, you can hire a taxi or take a bus to reach Meghalaya. Helicopter services are also available from Guwahati to Shillong.</p>
+                </div>
+                
+                <div class="glass-card travel-option">
+                    <div class="travel-icon">
+                        <i class="fas fa-train"></i>
+                    </div>
+                    <h3>By Rail</h3>
+                    <p>The nearest major railway station is in Guwahati, which is well-connected to major cities across India. From Guwahati, you can take a taxi or bus to Shillong, which takes about 3-4 hours. The journey offers scenic views as you ascend to the hills.</p>
+                </div>
+                
+                <div class="glass-card travel-option">
+                    <div class="travel-icon">
+                        <i class="fas fa-car"></i>
+                    </div>
+                    <h3>By Road</h3>
+                    <p>Meghalaya is well-connected by road to neighboring states. National Highway 6 connects Shillong to Guwahati. Regular bus services and shared taxis are available from Guwahati, Silchar, and other nearby cities. The roads offer picturesque views of the hills and valleys.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="interactive-map" class="fade-in">
+            <h2 class="section-title">Interactive Meghalaya Map</h2>
+            <div class="map-container">
+                <div class="glass-card meghalaya-map" id="map">
+                    <div class="loading">
+                        <div class="loading-spinner"></div>
+                    </div>
+                </div>
+                
+                <div class="map-controls">
+                    <div class="location-status">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <p id="location-text">Detecting your location...</p>
+                    </div>
+                    <button class="reset-btn" id="reset-map">
+                        <i class="fas fa-sync-alt"></i>
+                        Reset Map View
+                    </button>
+                </div>
+                
+                <div class="info-box" id="destination-info">
+                    <h3><i class="fas fa-info-circle"></i> Destination Information</h3>
+                    <p>Select a destination on the map to see details and route from your location.</p>
+                    
+                    <div class="route-options">
+                        <div class="route-option active" data-mode="drive">
+                            <i class="fas fa-car"></i>
+                            Drive
+                        </div>
+                        <div class="route-option" data-mode="train">
+                            <i class="fas fa-train"></i>
+                            Train
+                        </div>
+                        <div class="route-option" data-mode="airplane">
+                            <i class="fas fa-plane"></i>
+                            Fly
+                        </div>
+                    </div>
+                    
+                    <div class="route-details" id="route-details">
+                        <div class="route-info">
+                            <div class="route-info-item">
+                                <i class="fas fa-road"></i>
+                                <span id="route-distance">Calculating...</span>
+                            </div>
+                            <div class="route-info-item">
+                                <i class="fas fa-clock"></i>
+                                <span id="route-duration">Calculating...</span>
+                            </div>
+                            <div class="route-info-item">
+                                <i class="fas fa-money-bill-wave"></i>
+                                <span id="route-cost">Calculating...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="search-destinations" class="fade-in">
+            <h2 class="section-title">Search Destinations</h2>
+            <div class="search-container">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" class="search-input" id="destination-search" placeholder="Search for destinations in Meghalaya...">
+            </div>
+            
+            <div class="destinations-grid" id="destinations-container">
+                <!-- Destination cards will be populated by JavaScript -->
+            </div>
+        </section>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Destination data with all 15 places
+        const destinations = [
+            {
+                id: "shillong",
+                name: "Shillong",
+                description: "The capital city known as the 'Scotland of the East' with colonial architecture, Ward's Lake, and Shillong Peak offering panoramic views.",
+                icon: "mountain",
+                image: "https://s7ap1.scene7.com/is/image/incredibleindia/elephant-falls-shillong-meghalaya-hero?qlt=82&ts=1742178199866",
+                coordinates: [25.5788, 91.8933],
+                highlights: ["Shillong Peak Viewpoint", "Elephant Falls", "Police Bazaar nightlife"]
+            },
+            {
+                id: "umiam-lake",
+                name: "Umiam Lake (Barapani)",
+                description: "Serene blue lake with water sports, boating, and sunrise viewpoints. Nearby attractions include Orchid Lake Resort and Lum Nehru Park.",
+                icon: "water",
+                image: "https://oddessemania.in/wp-content/uploads/2024/02/dl.beatsnoop.com-1706790982.jpg",
+                coordinates: [25.6140, 91.8700],
+                highlights: ["Water sports", "Boating", "Sunrise viewpoints"]
+            },
+            {
+                id: "cherrapunji",
+                name: "Cherrapunji (Sohra)",
+                description: "One of the world's wettest places — rolling green cliffs, caves, and waterfalls. Must-see: Nohkalikai Falls, Seven Sisters Falls, Mawsmai Cave, Eco Park.",
+                icon: "cloud-rain",
+                image: "https://travelsetu.com/apps/uploads/new_destinations_photos/destination/2023/12/19/361bb6cb644fc6be37d0d13cf1b36ee9_1000x1000.jpg",
+                coordinates: [25.2700, 91.7300],
+                highlights: ["Nohkalikai Falls", "Seven Sisters Falls", "Mawsmai Cave"]
+            },
+            {
+                id: "nohkalikai-falls",
+                name: "Nohkalikai Falls",
+                description: "India's tallest plunge waterfall — 340 m of emerald mist and rainbow spray. Best time to visit: October – April (clear skies).",
+                icon: "waterfall",
+                image: "https://s7ap1.scene7.com/is/image/incredibleindia/noh-ka-likai-falls-cherrapunjee-meghalaya-2-attr-hero?qlt=82&ts=1751460275793",
+                coordinates: [25.1672, 91.7105],
+                highlights: ["340m tall waterfall", "Rainbow spray", "Best visited Oct-Apr"]
+            },
+            {
+                id: "double-decker-bridge",
+                name: "Double Decker Living Root Bridge",
+                description: "Nature's architecture — tree roots woven over decades. Trek: ~3500 steps from Tyrna village; 3–4 hours hike.",
+                icon: "tree",
+                image: "https://thebangaloreguy.com/media/posts/16/Meghalaya_4I-LRB.jpg",
+                coordinates: [25.2880, 91.7210],
+                highlights: ["Living root bridge", "3-4 hour trek", "Nongriat Village"]
+            },
+            {
+                id: "mawlynnong",
+                name: "Mawlynnong Village",
+                description: "Known as Asia's cleanest village with spotless bamboo lanes, Sky View tower, and eco-tourism homestays. Nearby: Single root bridge & Bangladesh plains view.",
+                icon: "broom",
+                image: "https://s7ap1.scene7.com/is/image/incredibleindia/mawlynnong-village-cherrapunjee-meghalaya-2-attr-hero?qlt=82&ts=1751460267974",
+                coordinates: [25.1990, 91.6950],
+                highlights: ["Asia's cleanest village", "Sky View tower", "Eco-tourism"]
+            },
+            {
+                id: "dawki",
+                name: "Dawki & Umngot River",
+                description: "Crystal-clear river where boats appear to float on air. Activities: Boating, border crossing view, camping by riverbank.",
+                icon: "water",
+                image: "https://mybestplace.com/uploads/2023-2/10/Umngot-River-Meghalaya-India-COVER-1.jpg",
+                coordinates: [25.2050, 92.5190],
+                highlights: ["Crystal-clear river", "Boating", "Border view"]
+            },
+            {
+                id: "laitlum-canyon",
+                name: "Laitlum Canyon",
+                description: "Stunning panoramic canyon with clouds rolling in; great for drone shots & treks. Distance: 45 min drive from Shillong.",
+                icon: "mountain",
+                image: "https://www.emeghalaya.com/uploads/articles/2021/09/laitlum-canyons.jpg",
+                coordinates: [25.5203, 91.9182],
+                highlights: ["Panoramic canyon views", "Cloud formations", "Drone photography"]
+            },
+            {
+                id: "mawsmai-cave",
+                name: "Mawsmai Cave",
+                description: "Limestone cave with natural formations — easy to access and lighted pathway. Best Time: Early morning (less crowd).",
+                icon: "mountain",
+                image: "https://s7ap1.scene7.com/is/image/incredibleindia/mawsmai-cave-cherrapunjee-meghalaya-2-attr-hero?qlt=82&ts=1751460282221",
+                coordinates: [25.2742, 91.7197],
+                highlights: ["Limestone formations", "Lighted pathway", "Easy access"]
+            },
+            {
+                id: "mawphlang-forest",
+                name: "Mawphlang Sacred Forest",
+                description: "Ancient Khasi sacred grove — home to centuries-old trees and spiritual legends. Experience: Guided nature walks by local custodians.",
+                icon: "tree",
+                image: "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/0b/94/c9/sacred-forest.jpg?w=1200&h=-1&s=1",
+                coordinates: [25.4103, 91.6675],
+                highlights: ["Sacred grove", "Centuries-old trees", "Guided nature walks"]
+            },
+            {
+                id: "siju-cave",
+                name: "Siju Cave",
+                description: "Long limestone cave system with river flow and rare bat species. Region: South Garo Hills, near Simsang River.",
+                icon: "mountain",
+                image: "https://static2.tripoto.com/media/filter/tst/img/388225/TripDocument/1554975606_siju5.jpg",
+                coordinates: [25.2534, 90.6842],
+                highlights: ["Limestone cave system", "River flow", "Rare bat species"]
+            },
+            {
+                id: "tura-peak",
+                name: "Tura Peak & Nokrek National Park",
+                description: "Lush rainforest area, home to red panda, orchids, and native Garo culture. Highlight: UNESCO Biosphere Reserve.",
+                icon: "mountain",
+                image: "https://travelsetu.com/apps/uploads/new_destinations_photos/destination/2023/12/19/0c835bf1ad7e2106dc596704ffc30ebb_1000x1000.jpg",
+                coordinates: [25.5094, 90.2401],
+                highlights: ["UNESCO Biosphere Reserve", "Red panda habitat", "Garo culture"]
+            },
+            {
+                id: "krang-suri-falls",
+                name: "Krang Suri Falls",
+                description: "Azure-blue waterfall — one of the most photogenic spots in Meghalaya. Tip: Carry swimwear & waterproof gear.",
+                icon: "waterfall",
+                image: "https://www.emeghalaya.com/uploads/articles/2021/09/krang-suri-falls.jpg",
+                coordinates: [25.4373, 92.3447],
+                highlights: ["Azure-blue water", "Photogenic spot", "Swimming opportunity"]
+            },
+            {
+                id: "elephant-falls",
+                name: "Elephant Falls",
+                description: "A 3-tier waterfall close to Shillong city — easily accessible and scenic. Best For: Families and short hikes.",
+                icon: "waterfall",
+                image: "https://meghtour.web-assets.org/cdn-cgi/image/format=auto,width=800,quality=90,fit=scale-down,slow-connection-quality=45/plan/itineraries/elephant-falls.webp",
+                coordinates: [25.5566, 91.8533],
+                highlights: ["3-tier waterfall", "Easy accessibility", "Family-friendly"]
+            },
+            {
+                id: "balpakram",
+                name: "Balpakram National Park",
+                description: "Called 'Land of Eternal Winds,' known for cliffs, caves, and rare flora. Local legends call it the resting place of departed souls.",
+                icon: "tree",
+                image: "https://highlandpost.com/wp-content/uploads/2023/04/CyqAaP0UsAAzbHN.jpg",
+                coordinates: [25.2833, 90.8000],
+                highlights: ["Cliffs and caves", "Rare flora", "Cultural significance"]
+            }
+        ];
+
+        // Map variables
+        let map;
+        let userLocation = null;
+        let userMarker = null;
+        let destinationMarkers = [];
+        let currentRoute = null;
+        let currentMode = "drive";
+        let currentDestination = null;
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize destinations grid
+            initializeDestinations();
+            
+            // Initialize search functionality
+            initializeSearch();
+            
+            // Initialize map
+            initializeMap();
+            
+            // Initialize reset button
+            document.getElementById('reset-map').addEventListener('click', resetMapView);
+            
+            // Initialize route options
+            initializeRouteOptions();
+        });
+
+        // Initialize destinations grid
+        function initializeDestinations() {
+            const destinationsContainer = document.getElementById('destinations-container');
+            
+            destinations.forEach(dest => {
+                const card = document.createElement('div');
+                card.className = 'glass-card destination-card';
+                card.setAttribute('data-destination', dest.id);
+                card.innerHTML = `
+                    <div class="destination-image">
+                        <img src="${dest.image}" alt="${dest.name}">
+                    </div>
+                    <div class="destination-name">
+                        <i class="fas fa-${dest.icon}"></i>
+                        ${dest.name}
+                    </div>
+                    <div class="destination-desc">${dest.description}</div>
+                `;
+                
+                // Add click event to focus on destination
+                card.addEventListener('click', function() {
+                    focusOnDestination(dest);
+                });
+                
+                destinationsContainer.appendChild(card);
+            });
+        }
+
+        // Initialize search functionality
+        function initializeSearch() {
+            const searchInput = document.getElementById('destination-search');
+            
+            searchInput.addEventListener('input', function() {
+                const searchTerm = this.value.toLowerCase();
+                const destinationCards = document.querySelectorAll('.destination-card');
+                
+                destinationCards.forEach(card => {
+                    const destinationName = card.querySelector('.destination-name').textContent.toLowerCase();
+                    const destinationDesc = card.querySelector('.destination-desc').textContent.toLowerCase();
+                    
+                    if (destinationName.includes(searchTerm) || destinationDesc.includes(searchTerm)) {
+                        card.style.display = 'flex';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            });
+        }
+
+        // Initialize route options
+        function initializeRouteOptions() {
+            const routeOptions = document.querySelectorAll('.route-option');
+            
+            routeOptions.forEach(option => {
+                option.addEventListener('click', function() {
+                    // Remove active class from all options
+                    routeOptions.forEach(opt => opt.classList.remove('active'));
+                    
+                    // Add active class to clicked option
+                    this.classList.add('active');
+                    
+                    // Update current mode
+                    currentMode = this.getAttribute('data-mode');
+                    
+                    // Update route if there's a current destination
+                    if (currentDestination) {
+                        focusOnDestination(currentDestination);
+                    }
+                });
+            });
+        }
+
+        // Initialize map
+        function initializeMap() {
+            // Create map with default view centered on Meghalaya
+            map = L.map('map').setView([25.5, 91.5], 8);
+            
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            // Add destination markers
+            addDestinationMarkers();
+            
+            // Get user's location
+            getUserLocation();
+        }
+
+        // Add destination markers to the map
+        function addDestinationMarkers() {
+            destinations.forEach(dest => {
+                // Create custom icon for destination
+                const destinationIcon = L.divIcon({
+                    className: 'destination-marker',
+                    html: `<div style="background-color: #6caa23; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5);"></div>`,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+                
+                // Add marker to map
+                const marker = L.marker(dest.coordinates, { icon: destinationIcon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div style="text-align: center;">
+                            <h3 style="margin: 0 0 5px 0; color: #6caa23;">${dest.name}</h3>
+                            <p style="margin: 0; font-size: 13px; line-height: 1.4;">${dest.description.substring(0, 100)}...</p>
+                        </div>
+                    `);
+                
+                // Add click event to marker
+                marker.on('click', function() {
+                    focusOnDestination(dest);
+                });
+                
+                // Store marker reference
+                destinationMarkers.push({
+                    id: dest.id,
+                    marker: marker
+                });
+            });
+        }
+
+        // Get user's location
+        function getUserLocation() {
+            const locationText = document.getElementById('location-text');
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        userLocation = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        
+                        // Update location text
+                        locationText.innerHTML = `<i class="fas fa-check-circle"></i> Location detected`;
+                        
+                        // Add user marker to map
+                        addUserMarker();
+                    },
+                    function(error) {
+                        console.error("Error getting location:", error);
+                        locationText.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Unable to detect your location. You can still explore Meghalaya on the map.`;
+                    }
+                );
+            } else {
+                locationText.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Geolocation is not supported by this browser.`;
+            }
+        }
+
+        // Add user marker to the map
+        function addUserMarker() {
+            if (!userLocation) return;
+            
+            // Create custom icon for user
+            const userIcon = L.divIcon({
+                className: 'user-marker',
+                html: `<div style="background-color: #4285f4; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center;">
+                          <i class="fas fa-user" style="color: white; font-size: 10px;"></i>
+                       </div>`,
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+            
+            // Add marker to map
+            userMarker = L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
+                .addTo(map)
+                .bindPopup('Your Location')
+                .openPopup();
+        }
+
+        // Focus on a destination and draw route if user location is available
+        function focusOnDestination(destination) {
+            // Store current destination
+            currentDestination = destination;
+            
+            // Update active destination card
+            const destinationCards = document.querySelectorAll('.destination-card');
+            destinationCards.forEach(card => card.classList.remove('active'));
+            document.querySelector(`.destination-card[data-destination="${destination.id}"]`).classList.add('active');
+            
+            // Update info box - DON'T regenerate the entire HTML, just update the content
+            const infoBox = document.getElementById('destination-info');
+            infoBox.innerHTML = `
+                <h3><i class="fas fa-${destination.icon}"></i> ${destination.name}</h3>
+                <p>${destination.description}</p>
+                <div class="route-options">
+                    <div class="route-option ${currentMode === 'drive' ? 'active' : ''}" data-mode="drive">
+                        <i class="fas fa-car"></i>
+                        Drive
+                    </div>
+                    <div class="route-option ${currentMode === 'train' ? 'active' : ''}" data-mode="train">
+                        <i class="fas fa-train"></i>
+                        Train
+                    </div>
+                    <div class="route-option ${currentMode === 'airplane' ? 'active' : ''}" data-mode="airplane">
+                        <i class="fas fa-plane"></i>
+                        Fly
+                    </div>
+                </div>
+                <div class="route-details" id="route-details">
+                    <div class="route-info">
+                        <div class="route-info-item">
+                            <i class="fas fa-road"></i>
+                            <span id="route-distance">Calculating...</span>
+                        </div>
+                        <div class="route-info-item">
+                            <i class="fas fa-clock"></i>
+                            <span id="route-duration">Calculating...</span>
+                        </div>
+                        <div class="route-info-item">
+                            <i class="fas fa-money-bill-wave"></i>
+                            <span id="route-cost">Calculating...</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            infoBox.classList.add('active');
+            
+            // Reinitialize route options
+            initializeRouteOptions();
+            
+            // Remove existing route if any
+            if (currentRoute) {
+                map.removeLayer(currentRoute);
+            }
+            
+            // Draw route if user location is available
+            if (userLocation) {
+                drawRoute(destination);
+            }
+            
+            // Fit map to show both user location and destination
+            if (userLocation) {
+                map.fitBounds([
+                    [userLocation.lat, userLocation.lng],
+                    destination.coordinates
+                ]);
+            } else {
+                map.setView(destination.coordinates, 10);
+            }
+            
+            // Open destination popup
+            const destMarker = destinationMarkers.find(m => m.id === destination.id);
+            if (destMarker) {
+                destMarker.marker.openPopup();
+            }
+        }
+
+        // Draw route based on selected mode
+        function drawRoute(destination) {
+            if (!userLocation) return;
+            
+            // Calculate distance using Haversine formula
+            const distance = calculateDistance(
+                userLocation.lat, userLocation.lng,
+                destination.coordinates[0], destination.coordinates[1]
+            );
+            
+            // Calculate route details based on mode
+            let duration, cost, color, dashArray;
+            
+            switch(currentMode) {
+                case "drive":
+                    duration = Math.round(distance / 60 * 60); // 60 km/h average
+                    cost = Math.round(distance * 8); // 8 INR per km
+                    color = "#4285f4";
+                    dashArray = "10, 10";
+                    break;
+                case "train":
+                    duration = Math.round(distance / 50 * 60 * 1.2); // 50 km/h average with stops
+                    cost = Math.round(distance * 2); // 2 INR per km
+                    color = "#34a853";
+                    dashArray = "5, 5";
+                    break;
+                case "airplane":
+                    duration = Math.round(distance / 500 * 60 * 1.5); // 500 km/h average with airport time
+                    cost = Math.round(distance * 10); // 10 INR per km
+                    color = "#ea4335";
+                    dashArray = "15, 10, 5, 10";
+                    break;
+            }
+            
+            // Format duration
+            let durationText;
+            if (duration < 60) {
+                durationText = `${duration} min`;
+            } else {
+                const hours = Math.floor(duration / 60);
+                const minutes = duration % 60;
+                durationText = `${hours}h ${minutes}m`;
+            }
+            
+            // Update route details
+            document.getElementById('route-distance').textContent = `${distance.toFixed(0)} km`;
+            document.getElementById('route-duration').textContent = durationText;
+            document.getElementById('route-cost').textContent = `₹${cost}`;
+            document.getElementById('route-details').classList.add('active');
+            
+            // Draw route line
+            currentRoute = L.polyline([
+                [userLocation.lat, userLocation.lng],
+                destination.coordinates
+            ], {
+                color: color,
+                weight: 4,
+                opacity: 0.7,
+                dashArray: dashArray
+            }).addTo(map);
+        }
+
+        // Calculate distance between two coordinates using Haversine formula
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        // Reset map view
+        function resetMapView() {
+            // Remove existing route if any
+            if (currentRoute) {
+                map.removeLayer(currentRoute);
+                currentRoute = null;
+            }
+            
+            // Hide info box
+            document.getElementById('destination-info').classList.remove('active');
+            
+            // Remove active class from destination cards
+            const destinationCards = document.querySelectorAll('.destination-card');
+            destinationCards.forEach(card => card.classList.remove('active'));
+            
+            // Reset current destination
+            currentDestination = null;
+            
+            // Reset map view
+            if (userLocation) {
+                map.fitBounds([
+                    [userLocation.lat, userLocation.lng],
+                    [25.5, 91.5]
+                ]);
+            } else {
+                map.setView([25.5, 91.5], 8);
+            }
+        }
+    </script>
+</body>
+</html>
